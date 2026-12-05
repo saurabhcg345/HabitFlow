@@ -1,6 +1,7 @@
 
 import streamlit as st
 import sqlite3
+import calendar
 from datetime import date, timedelta
 
 st.set_page_config(
@@ -79,7 +80,6 @@ def get_habit_streak(habit_id):
 
     today = date.today()
 
-    # If today is not completed, allow yesterday's streak to continue
     if today.isoformat() not in completed_dates:
         check_date = today - timedelta(days=1)
     else:
@@ -113,6 +113,41 @@ st.markdown("""
     [data-testid="stMetric"] [data-testid="stMetricValue"],
     [data-testid="stMetric"] [data-testid="stMetricDelta"] {
         color: white !important;
+    }
+
+    /* MOBILE CALENDAR ONLY */
+    @media (max-width: 600px) {
+
+        .st-key-calendar_grid {
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .st-key-calendar_grid [data-testid="stHorizontalBlock"] {
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            gap: 2px !important;
+        }
+
+        .st-key-calendar_grid [data-testid="column"] {
+            min-width: 0 !important;
+            width: 0 !important;
+            flex: 1 1 0 !important;
+            padding: 0 1px !important;
+        }
+
+        .st-key-calendar_grid [data-testid="stMarkdownContainer"] {
+            font-size: 11px !important;
+            text-align: center !important;
+        }
+
+        .st-key-calendar_grid [data-testid="stMarkdownContainer"] p {
+            margin-bottom: 4px !important;
+        }
+
+        .st-key-calendar_grid [data-testid="stVerticalBlock"] {
+            gap: 4px !important;
+        }
     }
 </style>
 """, unsafe_allow_html=True)
@@ -170,7 +205,6 @@ if page == "Dashboard":
             )
     else:
         st.info("No habits yet. Add your first habit!")
-
 
 
 # MY HABITS
@@ -279,7 +313,6 @@ elif page == "My Habits":
                 st.rerun()
 
 
-
 # DAILY TRACKER
 elif page == "Daily Tracker":
 
@@ -343,10 +376,9 @@ elif page == "Daily Tracker":
                 st.rerun()
 
 
+
 # CALENDAR
 elif page == "Calendar":
-
-    import calendar
 
     st.subheader("🗓️ Monthly Habit Calendar")
 
@@ -393,21 +425,224 @@ elif page == "Calendar":
         "🔴 Skipped only | ⚪ No activity"
     )
 
-    headers = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    # RESPONSIVE CALENDAR CSS
+    st.markdown("""
+    <style>
 
-    cols = st.columns(7)
+    .mobile-calendar-wrap {
+        display: none;
+    }
 
-    for col, header in zip(cols, headers):
-        col.markdown(f"**{header}**")
+    .mobile-calendar-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 5px;
+        width: 100%;
+    }
 
-    for week in month_days:
+    .mobile-weekday {
+        text-align: center;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 6px 0;
+    }
+
+    .mobile-day {
+        min-width: 0;
+        min-height: 48px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        color: #172554;
+    }
+
+    .mobile-day.empty {
+        background: transparent;
+        border: none;
+    }
+
+    .mobile-day.today {
+        border: 2px solid #2563eb;
+        background: #dbeafe;
+    }
+
+    .mobile-day .symbol {
+        font-size: 15px;
+        line-height: 18px;
+    }
+
+    .mobile-day .day-number {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 16px;
+    }
+
+  @media (max-width: 1024px) {
+    .st-key-desktop_calendar {
+        display: none !important;
+    }
+
+    .st-key-mobile_calendar {
+        display: block !important;
+    }
+}
+
+    @media (min-width: 769px) {
+        .mobile-calendar-wrap {
+            display: none !important;
+        }
+    }
+
+    .st-key-mobile_calendar {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .st-key-desktop_calendar {
+        display: none !important;
+    }
+
+    .st-key-mobile_calendar {
+        display: block !important;
+    }
+}
+
+    </style>
+    """, unsafe_allow_html=True)
+
+    # DESKTOP CALENDAR - ORIGINAL LAYOUT
+    with st.container(key="desktop_calendar"):
+
+        headers = [
+            "Mon", "Tue", "Wed", "Thu",
+            "Fri", "Sat", "Sun"
+        ]
 
         cols = st.columns(7)
 
-        for col, day in zip(cols, week):
+        for col, header in zip(cols, headers):
+            col.markdown(f"**{header}**")
+
+        for week in month_days:
+
+            cols = st.columns(7)
+
+            for col, day in zip(cols, week):
+
+                if day == 0:
+                    col.write(" ")
+                    continue
+
+                current_date = date(
+                    selected_year,
+                    selected_month,
+                    day
+                )
+
+                date_key = current_date.isoformat()
+                statuses = daily_status.get(date_key, [])
+
+                if not statuses:
+                    symbol = "⚪"
+                elif all(s == "Completed" for s in statuses):
+                    symbol = "🟢"
+                elif all(s == "Skipped" for s in statuses):
+                    symbol = "🔴"
+                else:
+                    symbol = "🟡"
+
+                if current_date == today:
+                    col.markdown(f"**{symbol} {day}**")
+                else:
+                    col.write(f"{symbol} {day}")
+
+   
+    # MOBILE CALENDAR - CSS GRID
+
+    mobile_parts = []
+
+    mobile_parts.append("""
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            font-family: Arial, sans-serif;
+        }
+
+        .mobile-calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            gap: 5px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .mobile-weekday {
+            text-align: center;
+            font-size: 12px;
+            font-weight: bold;
+            padding: 8px 0;
+        }
+
+        .mobile-day {
+            min-width: 0;
+            min-height: 48px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            color: #172554;
+        }
+
+        .mobile-day.empty {
+            background: transparent;
+            border: none;
+        }
+
+        .mobile-day.today {
+            border: 2px solid #2563eb;
+            background: #dbeafe;
+        }
+
+        .symbol {
+            font-size: 15px;
+            line-height: 18px;
+        }
+
+        .day-number {
+            font-size: 13px;
+            font-weight: bold;
+        }
+    </style>
+
+    <div class="mobile-calendar-grid">
+    """)
+
+    headers = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+    for header in headers:
+        mobile_parts.append(
+            f'<div class="mobile-weekday">{header}</div>'
+        )
+
+    for week in month_days:
+
+        for day in week:
 
             if day == 0:
-                col.write(" ")
+                mobile_parts.append(
+                    '<div class="mobile-day empty"></div>'
+                )
                 continue
 
             current_date = date(
@@ -428,16 +663,34 @@ elif page == "Calendar":
             else:
                 symbol = "🟡"
 
-            if current_date == today:
-                col.markdown(f"**{symbol} {day}**")
-            else:
-                col.write(f"{symbol} {day}")
+            today_class = (
+                "today" if current_date == today else ""
+            )
+
+            mobile_parts.append(f"""
+                <div class="mobile-day {today_class}">
+                    <span class="symbol">{symbol}</span>
+                    <span class="day-number">{day}</span>
+                </div>
+            """)
+
+    mobile_parts.append("</div>")
+
+    mobile_html = "".join(mobile_parts)
+
+    with st.container(key="mobile_calendar"):
+        st.components.v1.html(
+            mobile_html,
+            height=75 + len(month_days) * 58,
+            scrolling=False
+        )
 
     st.divider()
 
     st.subheader("Selected Month Summary")
 
     total_logs = len(month_logs)
+
     completed_logs = sum(
         1 for _, status in month_logs
         if status == "Completed"
@@ -456,7 +709,6 @@ elif page == "Calendar":
 
 # STATISTICS
 elif page == "Statistics":
-
 
     st.subheader("📊 Habit Statistics")
 
@@ -495,12 +747,13 @@ elif page == "Statistics":
     else:
 
         st.info("Add habits to see your streaks.")
+
     st.divider()
+
     st.subheader("📊 Weekly Progress")
 
     today = date.today()
 
-    # Monday of the current week
     monday = today - timedelta(days=today.weekday())
 
     weekly_data = []
@@ -529,4 +782,3 @@ elif page == "Statistics":
         weekly_df.set_index("Day"),
         y="Completed Habits"
     )
-
